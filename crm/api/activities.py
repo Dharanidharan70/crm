@@ -522,11 +522,14 @@ def attach_linked_call_logs(tasks: list) -> list:
 			& (Link.link_doctype == "CRM Task")
 			& (Link.link_name.isin([str(task["name"]) for task in tasks]))
 		)
-		.orderby(CallLog.creation)
+		.orderby(Link.modified)
 	).run(as_dict=True)
 	# link_name is stored as a string even for CRM Task's autoincrement int names.
-	# a task can end up linked to more than one call log - keep the earliest (the
-	# call that actually originated the task) rather than an arbitrary one
+	# a task can end up linked to more than one call log - keep the one it was
+	# linked to first. Link.creation is unusable for this: Frappe child-table rows
+	# inherit their parent's creation timestamp rather than getting their own, so
+	# it's always identical to the call log's own creation. Link.modified is set
+	# to the actual save time and reflects when the link was really made.
 	call_log_by_task = {}
 	for row in rows:
 		call_log_by_task.setdefault(str(row.link_name), {"name": row.name, "creation": row.creation})
